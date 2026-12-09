@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'app_logo.dart';
 
 /// Header hijau (logo + nama + quote) untuk halaman Daftar & Login
 class AuthHeader extends StatelessWidget {
@@ -15,11 +16,11 @@ class AuthHeader extends StatelessWidget {
         color: AppColors.green,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(40)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.auto_stories_rounded, size: 64, color: Colors.white),
-          SizedBox(height: 8),
-          Text(
+          const AppLogo(size: 72),
+          const SizedBox(height: 8),
+          const Text(
             'Pustakahara',
             style: TextStyle(
               color: Colors.white,
@@ -27,8 +28,8 @@ class AuthHeader extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          SizedBox(height: 8),
-          Text(
+          const SizedBox(height: 8),
+          const Text(
             '"Gunakan jemarimu untuk merangkai masa depan, bukan hanya gulirkan tanpa tujuan."',
             textAlign: TextAlign.center,
             style: TextStyle(

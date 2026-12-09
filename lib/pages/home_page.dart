@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../services/library_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_detail_dialog.dart';
@@ -84,11 +85,34 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-              IconButton(
-                onPressed: () => Navigator.pushNamed(context, '/notif'),
-                icon: const Icon(
-                  Icons.notifications_rounded,
-                  color: Colors.white,
+              ListenableBuilder(
+                listenable: LibraryService.instance,
+                builder: (context, _) => IconButton(
+                  onPressed: () => Navigator.pushNamed(context, '/notif'),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(
+                        Icons.notifications_rounded,
+                        color: Colors.white,
+                      ),
+                      // titik merah jika ada pengingat tenggat yang aktif
+                      if (LibraryService.instance.activeReminders.isNotEmpty)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2F55),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -100,18 +124,35 @@ class _HomePageState extends State<HomePage> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _Stat(Icons.menu_book_rounded, 'Buku Dipinjam'),
+            child: ListenableBuilder(
+              listenable: LibraryService.instance,
+              builder: (context, _) {
+                final lib = LibraryService.instance;
+                final count = lib.loans.length;
+                final next = lib.nextLoan;
+                return IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _Stat(
+                          Icons.menu_book_rounded,
+                          'Buku Dipinjam',
+                          count == 0 ? '-' : '$count buku',
+                        ),
+                      ),
+                      const VerticalDivider(width: 16),
+                      Expanded(
+                        child: _Stat(
+                          Icons.access_time_rounded,
+                          'Tanggal Tenggat',
+                          next == null ? '-' : formatTanggal(next.dueDate),
+                          alert: next != null && next.remainingDays < 0,
+                        ),
+                      ),
+                    ],
                   ),
-                  VerticalDivider(width: 16),
-                  Expanded(
-                    child: _Stat(Icons.access_time_rounded, 'Tanggal Tenggat'),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],
@@ -144,7 +185,9 @@ class _HomePageState extends State<HomePage> {
 class _Stat extends StatelessWidget {
   final IconData icon;
   final String label;
-  const _Stat(this.icon, this.label);
+  final String value;
+  final bool alert;
+  const _Stat(this.icon, this.label, this.value, {this.alert = false});
 
   @override
   Widget build(BuildContext context) {
@@ -163,9 +206,13 @@ class _Stat extends StatelessWidget {
               label,
               style: const TextStyle(fontSize: 9, color: AppColors.hint),
             ),
-            const Text(
-              '-',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: alert ? const Color(0xFFDC2F55) : null,
+              ),
             ),
           ],
         ),

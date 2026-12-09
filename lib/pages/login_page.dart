@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/auth_header.dart';
+import '../widgets/otp_dialog.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/snack.dart';
 
@@ -25,12 +26,23 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _login() {
-    if (AuthService.login(_idController.text, _pwController.text)) {
-      Navigator.pushReplacementNamed(context, '/home');
-    } else {
+  Future<void> _login() async {
+    final user = AuthService.checkCredentials(
+      _idController.text,
+      _pwController.text,
+    );
+    if (user == null) {
       showMessage(context, 'Email/nomor telepon atau kata sandi salah');
+      return;
     }
+    // Jika Verifikasi Dua Langkah aktif, minta kode dulu
+    if (user.twoStepEnabled) {
+      final ok = await showOtpDialog(context);
+      if (!ok || !mounted) return;
+    }
+    AuthService.signIn(user);
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, '/home');
   }
 
   @override

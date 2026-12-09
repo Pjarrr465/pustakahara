@@ -1,14 +1,101 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/logout_dialog.dart';
+import '../widgets/profile_dialogs.dart';
+import '../widgets/snack.dart';
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
   @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final _picker = ImagePicker();
+
+  AppUser? get _user => AuthService.currentUser;
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (file == null) return; // dibatalkan
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _user?.photoBytes = bytes);
+      showMessage(context, 'Foto profil diperbarui');
+    } catch (_) {
+      if (!mounted) return;
+      showMessage(context, 'Tidak bisa mengambil foto. Periksa izin kamera/galeri.');
+    }
+  }
+
+  void _showPhotoSheet() {
+    final hasPhoto = _user?.photoBytes != null;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Foto Profil',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_rounded, color: AppColors.green),
+                title: const Text('Ambil Foto', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pick(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: AppColors.green),
+                title: const Text('Pilih dari Galeri', style: TextStyle(fontSize: 13)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _pick(ImageSource.gallery);
+                },
+              ),
+              if (hasPhoto)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded,
+                      color: Color(0xFFDC2F55)),
+                  title: const Text('Hapus Foto',
+                      style: TextStyle(fontSize: 13, color: Color(0xFFDC2F55))),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => _user?.photoBytes = null);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final photo = _user?.photoBytes;
+
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -16,13 +103,13 @@ class ProfilePage extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                _header(),
+                _header(photo),
                 // kartu menumpuk di tepi bawah header
-                const Positioned(
+                Positioned(
                   left: 16,
                   right: 16,
                   bottom: -50,
-                  child: SizedBox(height: 132, child: _MemberCard()),
+                  child: SizedBox(height: 132, child: _MemberCard(photo: photo)),
                 ),
               ],
             ),
@@ -44,21 +131,23 @@ class ProfilePage extends StatelessWidget {
                     tile: const Color(0xFFE3F6EC),
                     title: 'Pengaturan Notifikasi',
                     subtitle: 'Pengingat Tenggat Jatuh Tempo (WhatsApp, Email)',
-                    onTap: () => Navigator.pushNamed(context, '/notif'),
+                    onTap: () => showNotificationSettingsDialog(context),
                   ),
-                  const _MenuItem(
+                  _MenuItem(
                     icon: Icons.verified_user_outlined,
-                    color: Color(0xFF4F46E5),
-                    tile: Color(0xFFE8E9FB),
+                    color: const Color(0xFF4F46E5),
+                    tile: const Color(0xFFE8E9FB),
                     title: 'Keamanan Akun',
                     subtitle: 'Kata Sandi & Verifikasi Login',
+                    onTap: () => showSecurityDialog(context),
                   ),
-                  const _MenuItem(
+                  _MenuItem(
                     icon: Icons.help_outline_rounded,
-                    color: Color(0xFFD97706),
-                    tile: Color(0xFFFEF3DC),
+                    color: const Color(0xFFD97706),
+                    tile: const Color(0xFFFEF3DC),
                     title: 'Bantuan & FAQ',
                     subtitle: 'Ketentuan, Denda, & Kontak Pustakawan',
+                    onTap: () => showServiceDialog(context),
                   ),
                   _MenuItem(
                     icon: Icons.logout_rounded,
@@ -78,7 +167,7 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _header() {
+  Widget _header(Uint8List? photo) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 56, 20, 110),
@@ -89,7 +178,7 @@ class ProfilePage extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            (AuthService.currentUser?.fullName ?? 'Pustakawan'),
+            _user?.fullName ?? 'Pustakawan',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 28,
@@ -97,55 +186,53 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
           Text(
-            (AuthService.currentUser?.email ?? '-'),
+            _user?.email ?? '-',
             style: const TextStyle(color: Colors.white, fontSize: 12),
           ),
           const SizedBox(height: 20),
-          SizedBox(
-            width: 108,
-            height: 108,
-            child: Stack(
-              children: [
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
+          GestureDetector(
+            onTap: _showPhotoSheet,
+            child: SizedBox(
+              width: 108,
+              height: 108,
+              child: Stack(
+                children: [
+                  Center(
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(
-                        color: AppColors.green,
+                        color: Colors.white,
                         shape: BoxShape.circle,
                       ),
-                      // ganti dengan foto: backgroundImage: AssetImage('assets/images/profile.jpg')
-                      child: const CircleAvatar(
-                        radius: 44,
-                        backgroundColor: AppColors.field,
-                        child: Icon(
-                          Icons.person_rounded,
-                          size: 50,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
                           color: AppColors.green,
+                          shape: BoxShape.circle,
+                        ),
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundColor: AppColors.field,
+                          backgroundImage: photo == null ? null : MemoryImage(photo),
+                          child: photo == null
+                              ? const Icon(Icons.person_rounded,
+                                  size: 50, color: AppColors.green)
+                              : null,
                         ),
                       ),
                     ),
                   ),
-                ),
-                const Positioned(
-                  left: 0,
-                  bottom: 4,
-                  child: CircleAvatar(
-                    radius: 15,
-                    backgroundColor: Colors.white,
-                    child: Icon(
-                      Icons.edit_rounded,
-                      size: 14,
-                      color: AppColors.green,
+                  const Positioned(
+                    left: 0,
+                    bottom: 4,
+                    child: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: Colors.white,
+                      child: Icon(Icons.edit_rounded, size: 14, color: AppColors.green),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -155,37 +242,15 @@ class ProfilePage extends StatelessWidget {
 }
 
 class _MemberCard extends StatelessWidget {
-  const _MemberCard();
+  final Uint8List? photo;
+  const _MemberCard({this.photo});
 
-  static const _bars = [
-    1,
-    2,
-    1,
-    3,
-    1,
-    1,
-    2,
-    1,
-    3,
-    1,
-    2,
-    1,
-    1,
-    3,
-    1,
-    2,
-    1,
-    2,
-    1,
-    1,
-    3,
-    1,
-    2,
-    1,
-  ];
+  static const _bars = [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1, 3, 1, 2, 1, 2, 1, 1, 3, 1, 2, 1];
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.currentUser;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       decoration: BoxDecoration(
@@ -196,11 +261,7 @@ class _MemberCard extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
+          BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3)),
         ],
       ),
       child: Column(
@@ -208,7 +269,7 @@ class _MemberCard extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.auto_stories_rounded, size: 16, color: Colors.white),
+              AppLogo(size: 18),
               SizedBox(width: 6),
               Text(
                 'Pustakawan Card',
@@ -229,15 +290,20 @@ class _MemberCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0x33FFFFFF),
                   borderRadius: BorderRadius.circular(8),
+                  image: photo == null
+                      ? null
+                      : DecorationImage(image: MemoryImage(photo!), fit: BoxFit.cover),
                 ),
-                child: const Icon(Icons.person_rounded, color: Colors.white),
+                child: photo == null
+                    ? const Icon(Icons.person_rounded, color: Colors.white)
+                    : null,
               ),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    (AuthService.currentUser?.nickname ?? '-'),
+                    user?.nickname ?? '-',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -245,12 +311,9 @@ class _MemberCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    (AuthService.currentUser?.memberId ?? '-'),
+                    user?.memberId ?? '-',
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      letterSpacing: 1,
-                    ),
+                        color: Colors.white, fontSize: 9, letterSpacing: 1),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -339,17 +402,11 @@ class _MenuItem extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                       Text(
                         subtitle,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: AppColors.hint,
-                        ),
+                        style: const TextStyle(fontSize: 9, color: AppColors.hint),
                       ),
                     ],
                   ),

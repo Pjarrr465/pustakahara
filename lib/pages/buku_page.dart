@@ -170,13 +170,11 @@ class _LoanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final remaining = loan.remainingDays;
-    final late = remaining < 0;
-    final statusText = late
-        ? 'Terlambat ${-remaining} hari'
-        : remaining == 0
-            ? 'Jatuh tempo hari ini'
-            : 'Sisa $remaining hari';
+    final lib = LibraryService.instance;
+    final level = lib.statusLevel(loan);
+    final late = level == LoanStatus.late;
+    final soon = level == LoanStatus.soon;
+    final statusText = lib.statusText(loan);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -212,7 +210,11 @@ class _LoanCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: late ? const Color(0xFFFCE4EA) : AppColors.field,
+                    color: late
+                        ? const Color(0xFFFCE4EA)
+                        : soon
+                            ? const Color(0xFFFEF3DC)
+                            : AppColors.field,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -220,7 +222,11 @@ class _LoanCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w600,
-                      color: late ? const Color(0xFFDC2F55) : AppColors.green,
+                      color: late
+                          ? const Color(0xFFDC2F55)
+                          : soon
+                              ? const Color(0xFFD97706)
+                              : AppColors.green,
                     ),
                   ),
                 ),
